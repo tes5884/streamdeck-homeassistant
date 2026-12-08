@@ -33,6 +33,7 @@ import type { LegacySettings, Settings } from '@/models/settings/settings'
 import { latestSettingsVersion, migrateSettings } from '@/models/settings/settings'
 import type { EntityConfigFactory } from '@/render/entityConfigFactoryNg'
 import { SvgUtils } from '@/render/svgUtils'
+import { extractReferencedEntityIds } from '@/render/templateContext'
 
 // @ts-expect-error ts-checker doesn't understand yaml imports
 import defaultActiveStates from '../../public/config/active-states.yml'
@@ -75,7 +76,11 @@ export class GenericEntityAction extends SingletonAction<Settings> {
       return
     }
 
-    const renderingConfig = this.entityConfigFactory.buildRenderConfig(stateObject, settings)
+    const renderingConfig = this.entityConfigFactory.buildRenderConfig(
+      stateObject,
+      settings,
+      (entityId) => this.homeAssistant.getCachedEntity(entityId)
+    )
     if (action.isDial()) {
       await this.updateDialDisplay(renderingConfig, action, stateObject)
     } else {
@@ -142,12 +147,28 @@ export class GenericEntityAction extends SingletonAction<Settings> {
     this.entityLastUpdateTime.delete(actionId)
     this.rotationAmount.set(actionId, 0)
     this.rotationPercent.set(actionId, 0)
-    this.homeAssistant.subscribe(actionId, settings.display.entityId, async (entity) => {
-      if (entity.last_updated == this.entityLastUpdateTime.get(actionId)) return
+    const extraEntityIds = extractReferencedEntityIds([
+      settings.display.useCustomTitle ? settings.display.buttonTitle : '',
+      settings.display.useCustomButtonLabels ? settings.display.buttonLabels : ''
+    ]).filter((entityId) => entityId && entityId !== settings.display.entityId)
 
-      this.entityLastUpdateTime.set(actionId, entity.last_updated)
-      await this.updateDisplay(settings, actionId, entity)
-    })
+    this.homeAssistant.subscribe(
+      actionId,
+      settings.display.entityId,
+      async (entity) => {
+        const stamp = [
+          entity.last_updated,
+          ...extraEntityIds.map(
+            (entityId) => this.homeAssistant.getCachedEntity(entityId)?.last_updated ?? ""
+          )
+        ].join("|")
+        if (stamp == this.entityLastUpdateTime.get(actionId)) return
+
+        this.entityLastUpdateTime.set(actionId, stamp)
+        await this.updateDisplay(settings, actionId, entity)
+      },
+      extraEntityIds
+    )
   }
 
   override onWillDisappear(ev: WillDisappearEvent<Settings>) {

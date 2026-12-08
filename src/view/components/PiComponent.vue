@@ -132,6 +132,10 @@
             placeholder="Line 1 (may overlap with icon)"
             rows="4"
           />
+          <span class="form-text">
+            On custom-icon keys these lines are drawn on top of the state image.
+            Other entities: states('sensor.example') and state_attr('climate.example', 'current_temperature').
+          </span>
           <details>
             <summary>Available variables</summary>
             <div v-for="attr in entityAttributes" v-bind:key="attr" class="form-text font-monospace">

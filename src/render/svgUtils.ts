@@ -2,6 +2,7 @@ import * as Mdi from '@mdi/js'
 import { SVG, type Svg, registerWindow } from '@svgdotjs/svg.js'
 import type { HassEntity } from 'home-assistant-js-websocket'
 import { renderString } from 'nunjucks'
+import { renderHaTemplate } from '@/render/templateContext'
 import { createSVGWindow } from 'svgdom'
 
 import type { RenderingConfig } from '@/models/renderConfig'
@@ -34,10 +35,11 @@ export class SvgUtils {
     renderingConfig: RenderingConfig,
     stateObject: AtLeast<HassEntity, 'attributes' | 'state'>
   ) {
-    const buttonLabels = this.renderTemplates(renderingConfig.labelTemplates, {
-      ...stateObject.attributes,
-      state: stateObject.state
-    })
+    const buttonLabels = (renderingConfig.labelTemplates ?? []).map((template) =>
+      template
+        ? renderHaTemplate(template, stateObject, renderingConfig.entityLookup)
+        : ''
+    )
     return this.generateButtonSVG(
       buttonLabels,
       renderingConfig.icon,

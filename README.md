@@ -8,6 +8,19 @@ service that does not need any more information but the entity id.
 
 ## Features
 
+### Custom-icon labels
+
+Entity (custom icons) keeps its two state images and draws custom label lines on top of them.
+Templates can read another entity, and the key refreshes when that entity changes:
+
+```
+{{ states('sensor.room_temperature') | round(0) }}°
+{{ state_attr('climate.room', 'current_temperature') }}
+```
+
+Use `--` yourself when the value is `unavailable`. Clear the main Stream Deck title box so the overlay is visible.
+
+
 ### Generic functions for any Home Assistant entity
 
 - Display state and additional attributes via customizable templates

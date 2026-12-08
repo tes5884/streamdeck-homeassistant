@@ -27,8 +27,11 @@ export class HomeAssistant {
   private readonly entitiesToSubscribe = new Array<string>()
   private entitiesUnsubscribeFunc: Nullable<UnsubscribeFunc> = null
   private entitiesSubscribeTimeout: Nullable<NodeJS.Timeout> = null
-  private readonly listeners: Map<string, { entityId: string; callback: UpdateActionCallback }> =
-    new Map()
+  private latestEntities: HassEntities = {}
+  private readonly listeners: Map<
+    string,
+    { entityId: string; extraEntityIds: string[]; callback: UpdateActionCallback }
+  > = new Map()
 
   async connect(url: string, accessToken: string) {
     this.close()
@@ -119,8 +122,17 @@ export class HomeAssistant {
     return true
   }
 
-  subscribe(actionId: string, entityId: string, callback: UpdateActionCallback) {
-    this.listeners.set(actionId, { entityId, callback })
+  getCachedEntity(entityId: string): HassEntity | undefined {
+    return this.latestEntities[entityId]
+  }
+
+  subscribe(
+    actionId: string,
+    entityId: string,
+    callback: UpdateActionCallback,
+    extraEntityIds: string[] = []
+  ) {
+    this.listeners.set(actionId, { entityId, extraEntityIds, callback })
     this.setupEntitiesSubscription()
   }
 
@@ -144,7 +156,10 @@ export class HomeAssistant {
 
       const entitiesToSubscribe = new Set<string>()
       this.listeners.forEach((listener) => {
-        entitiesToSubscribe.add(listener.entityId)
+        if (listener.entityId) entitiesToSubscribe.add(listener.entityId)
+        for (const entityId of listener.extraEntityIds) {
+          if (entityId) entitiesToSubscribe.add(entityId)
+        }
       })
 
       this.entitiesToSubscribe.length = 0
@@ -159,11 +174,12 @@ export class HomeAssistant {
   }
 
   private handleStateChanges(event: HassEntities) {
+    this.latestEntities = { ...this.latestEntities, ...event }
     for (const listener of this.listeners.values()) {
-      const entity = event[listener.entityId]
-      if (entity) {
-        listener.callback(entity)
-      }
+      const watched = [listener.entityId, ...listener.extraEntityIds]
+      if (!watched.some((entityId) => event[entityId])) continue
+      const entity = this.latestEntities[listener.entityId]
+      if (entity) listener.callback(entity)
     }
   }
 

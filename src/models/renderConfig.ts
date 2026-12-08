@@ -9,6 +9,8 @@ export interface RenderingConfig {
   color: string
   labelTemplates: Nullable<string[]>
   customTitle?: Nullable<string>
+  customLabels?: boolean
+  entityLookup?: (entityId: string) => import('home-assistant-js-websocket').HassEntity | undefined
   isAction?: boolean
   isMultiAction?: boolean
 }

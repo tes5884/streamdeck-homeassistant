@@ -5,6 +5,7 @@ import axios from 'axios'
 import type { HassEntity } from 'home-assistant-js-websocket'
 import yaml from 'js-yaml'
 import { renderString } from 'nunjucks'
+import { renderHaTemplate, type EntityLookup } from '@/render/templateContext'
 
 import type { DisplayConfig, StateConfig } from '@/models/displayConfig'
 import type { RenderingConfig } from '@/models/renderConfig'
@@ -48,10 +49,12 @@ export class EntityConfigFactory {
     }
   }
 
-  buildRenderConfig(stateObject: HassEntity, settings: Settings) {
+  buildRenderConfig(stateObject: HassEntity, settings: Settings, lookup: EntityLookup = () => undefined) {
     const attributes = stateObject.attributes
     const deviceClass = attributes.device_class
     const renderingConfig = this.getConfig(stateObject, deviceClass)
+    renderingConfig.entityLookup = lookup
+    renderingConfig.customLabels = settings.display.useCustomButtonLabels
 
     if (settings.display.iconSettings === IconSettings.HIDE) {
       // Remove default if icon should not be rendered
@@ -76,12 +79,11 @@ export class EntityConfigFactory {
       (settings.display.enableServiceIndicator ?? true)
 
     if (settings.display.useCustomTitle) {
-      const state = stateObject.state
-      const stateAttributes = stateObject.attributes
-      renderingConfig.customTitle = renderString(settings.display.buttonTitle, {
-        state,
-        ...stateAttributes
-      })
+      renderingConfig.customTitle = renderHaTemplate(
+        settings.display.buttonTitle,
+        stateObject,
+        lookup
+      )
     }
 
     if (settings.display.useCustomButtonLabels) {
