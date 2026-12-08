@@ -61,33 +61,35 @@ export class DualStateEntityAction extends GenericEntityAction {
   ): Promise<string | null> {
     if (labels.length === 0 && title.length === 0) return null
     const imagePath = overlayImagePath(actionId, stateIndex)
-    if (!imagePath) return null
+    if (!imagePath) {
+      streamDeck.logger.warn(`No overlay image for state ${stateIndex}`)
+      return null
+    }
     const png = fs.readFileSync(imagePath).toString('base64')
     return keySvg(png, labels, title)
   }
 }
 
 function overlayImagePath(actionId: string, stateIndex: number): string | null {
-  const name = `${actionId}-${stateIndex}.png`
-  const candidates = [
-    path.join(pluginRoot, 'images', 'overlay', name),
-    path.join(process.cwd(), 'images', 'overlay', name),
-    path.join(process.cwd(), '..', 'images', 'overlay', name)
-  ]
+  const names = [`state-${stateIndex}.png`, `${actionId}-${stateIndex}.png`]
+  const roots = [pluginRoot, process.cwd(), path.join(process.cwd(), '..')]
+  const candidates = names.flatMap((name) =>
+    roots.map((root) => path.join(root, 'images', 'overlay', name))
+  )
   return candidates.find((candidate) => fs.existsSync(candidate)) ?? null
 }
 function keySvg(pngBase64: string, labels: string[], title: string) {
-  const stateSize = 34
+  const stateSize = 32
   const labelSize = Math.round(stateSize * 0.85)
-  const stateY = 258
-  let y = title ? stateY - stateSize - 8 : 258
+  const stateY = 274
+  let y = title ? stateY - labelSize - 2 : 274
   const labelMarkup = [...labels].reverse().map((line) => {
     const markup = text(line, y, labelSize)
-    y -= labelSize + 8
+    y -= labelSize + 2
     return markup
   })
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="288" height="288" viewBox="0 0 288 288">
-<image href="data:image/png;base64,${pngBase64}" width="288" height="288"/>
+<image href="data:image/png;base64,${pngBase64}" x="28" y="0" width="232" height="210" preserveAspectRatio="xMidYMin meet"/>
 ${labelMarkup.join('')}
 ${title ? text(title, stateY, stateSize) : ''}
 </svg>`
