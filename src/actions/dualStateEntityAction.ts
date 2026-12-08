@@ -79,17 +79,17 @@ function overlayImagePath(actionId: string, stateIndex: number): string | null {
   return candidates.find((candidate) => fs.existsSync(candidate)) ?? null
 }
 function keySvg(pngBase64: string, labels: string[], title: string) {
-  const stateSize = 32
+  const stateSize = 56
   const labelSize = Math.round(stateSize * 0.85)
-  const stateY = 274
-  let y = title ? stateY - labelSize - 2 : 274
+  const stateY = 272
+  let y = title ? stateY - stateSize - 4 : 272
   const labelMarkup = [...labels].reverse().map((line) => {
     const markup = text(line, y, labelSize)
     y -= labelSize + 2
     return markup
   })
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="288" height="288" viewBox="0 0 288 288">
-<image href="data:image/png;base64,${pngBase64}" x="28" y="0" width="232" height="210" preserveAspectRatio="xMidYMin meet"/>
+<image href="data:image/png;base64,${pngBase64}" x="36" y="4" width="216" height="176" preserveAspectRatio="xMidYMin meet"/>
 ${labelMarkup.join('')}
 ${title ? text(title, stateY, stateSize) : ''}
 </svg>`
